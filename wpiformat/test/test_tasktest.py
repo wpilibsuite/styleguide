@@ -7,7 +7,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from wpiformat.config import Config
-from wpiformat.task import Task
+from wpiformat.task import BatchTask, Task
 
 
 class OpenTemporaryDirectory:
@@ -85,4 +85,31 @@ def run_and_check_stdout(
         success = True
 
     assert output == expected_output_contents
+    assert success == expected_success
+
+
+def run_and_check_batch(
+    task: BatchTask,
+    filename: Path,
+    input_contents: str,
+    expected_success: bool,
+):
+    """
+    Writes the input file contents to the file, then runs the batch task on it.
+
+    Keyword Arguments:
+    task -- BatchTask instance to test
+    filename -- filename
+    input_contents -- input file contents
+    expected_success -- whether run is expected to succeed
+    """
+    filename.write_text(input_contents)
+
+    config_file = Config(Path.cwd(), Path(".wpiformat"))
+
+    if task.should_process_file(config_file, filename):
+        success = task.run_batch(config_file, [filename])
+    else:
+        success = True
+
     assert success == expected_success
