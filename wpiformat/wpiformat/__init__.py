@@ -3,6 +3,7 @@ import math
 import multiprocessing as mp
 import subprocess
 import sys
+import tempfile
 from collections.abc import Generator
 from pathlib import Path
 
@@ -357,13 +358,13 @@ def main():
         "-tidy-changed",
         dest="tidy_changed",
         action="store_true",
-        help="also runs clang-tidy-CLANG_VERSION on changed files; this requires a compile_commands.json file",
+        help="also runs clang-tidy-CLANG_VERSION on changed files built by compile_commands.json",
     )
     tidy_group.add_argument(
         "-tidy-all",
         dest="tidy_all",
         action="store_true",
-        help="also runs clang-tidy-CLANG_VERSION on all files (this takes a while); this requires a compile_commands.json file",
+        help="also runs clang-tidy-CLANG_VERSION on all files built by compile_commands.json (this takes a while)",
     )
     parser.add_argument(
         "-compile-commands",
@@ -590,13 +591,20 @@ def main():
     if args.tidy_all or args.tidy_changed:
         if args.tidy_changed:
             filenames = list(set(filenames) & set(changed_file_list))
-        task_pipeline = [
-            ClangTidy(
-                args.compile_commands,
-                args.tidy_extra_args.split(",") if args.tidy_extra_args else [],
+
+        with tempfile.TemporaryDirectory() as compile_commands_dir:
+            # Only analyze files clang-tidy has correct compile flags for
+            filenames = ClangTidy.write_compile_commands(
+                compile_commands_filename, filenames, Path(compile_commands_dir)
             )
-        ]
-        all_success &= _run_standalone(task_pipeline, args, filenames)
+
+            task_pipeline = [
+                ClangTidy(
+                    compile_commands_dir,
+                    args.tidy_extra_args.split(",") if args.tidy_extra_args else [],
+                )
+            ]
+            all_success &= _run_standalone(task_pipeline, args, filenames)
 
     if not all_success:
         sys.exit(1)
