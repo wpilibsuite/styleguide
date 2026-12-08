@@ -35,6 +35,8 @@ class Lint(BatchTask):
             "legal/copyright",
             "readability/braces",
             "readability/check",
+            # clang-tidy has NOLINT categories cpplint doesn't know about
+            "readability/nolint",
             "readability/todo",
             "runtime/references",
             "runtime/string",
